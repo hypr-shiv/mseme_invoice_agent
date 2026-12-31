@@ -57,7 +57,7 @@ are past their due date.
 
 ### Workflow Screenshot
 
-![MSME CashFlow Guardian n8n workflow](screenshots/workflow.png)
+<img src="screenshots/workflow.png" alt="MSME CashFlow Guardian n8n workflow" />
 
 ## Technology Stack
 
