@@ -55,6 +55,10 @@ The repository contains one combined n8n workflow. Its scheduled branch runs
 daily at 9:00 and queries the `public.invoices` table for unpaid invoices that
 are past their due date.
 
+### Workflow Screenshot
+
+![MSME CashFlow Guardian n8n workflow](screenshots/workflow.png)
+
 ## Technology Stack
 
 | Technology | Use |
