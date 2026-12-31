@@ -1,0 +1,848 @@
+{
+  "name": "My workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "filters": {
+          "q": "filename:pdf subject:invoice"
+        }
+      },
+      "id": "65d9159f-0673-4b05-bc03-4f12220e06c2",
+      "name": "Gmail Trigger",
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        192,
+        336
+      ],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "UNB8QKJghcra6USn",
+          "name": "Gmail account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "messageId": "={{ $json.id }}",
+        "simple": false,
+        "options": {
+          "downloadAttachments": true
+        }
+      },
+      "id": "4bb59ead-1d30-40ff-ae3c-0e695942dde5",
+      "name": "Get a message",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.3,
+      "position": [
+        368,
+        336
+      ],
+      "webhookId": "0ef5775b-b6cb-4eb8-887f-1cf61be39b05",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "UNB8QKJghcra6USn",
+          "name": "Gmail account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "document",
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-3.5-flash-lite",
+          "mode": "id"
+        },
+        "text": "Transcribe all text in this invoice document exactly as it appears (OCR). Return only the transcribed text.",
+        "inputType": "binary",
+        "binaryPropertyName": "attachment_0",
+        "options": {
+          "maxOutputTokens": 4000
+        }
+      },
+      "id": "a1d0c6f2-3b7e-4c55-9a10-5f2e8d7b1c01",
+      "name": "Analyze document",
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        544,
+        336
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "dbu5lgV4Z4Ef99MY",
+          "name": "Google Gemini account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "text": "={{ $json.content.parts.map(p => p.text).join(\"\") }}",
+        "schemaType": "fromJson",
+        "jsonSchemaExample": "{\n  \"invoice_number\": \"INV-001\",\n  \"customer_name\": \"ABC Enterprises\",\n  \"customer_email\": \"abc@gmail.com\",\n  \"invoice_date\": \"2026-12-01\",\n  \"due_date\": \"2026-12-30\",\n  \"total_amount\": 25000,\n  \"gst_number\": \"GST123456\",\n  \"payment_status\": \"unpaid\"\n}",
+        "options": {}
+      },
+      "id": "c42d9756-2aa6-4e69-be7f-16e2122d1a44",
+      "name": "Information Extractor",
+      "type": "@n8n/n8n-nodes-langchain.informationExtractor",
+      "typeVersion": 1.2,
+      "position": [
+        720,
+        336
+      ]
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-120b",
+        "options": {}
+      },
+      "id": "2c4411b7-8f11-4e6a-9ada-569348f3727d",
+      "name": "Groq Chat Model1",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        640,
+        560
+      ],
+      "credentials": {
+        "groqApi": {
+          "id": "zBWFgv56c823L7ws",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "upsert",
+        "schema": {
+          "__rl": true,
+          "value": "public",
+          "mode": "name"
+        },
+        "table": {
+          "__rl": true,
+          "value": "invoices",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "invoice_number": "={{ $json.output.invoice_number }}",
+            "customer_name": "={{ $json.output.customer_name }}",
+            "customer_email": "={{ $json.output.customer_email }}",
+            "invoice_date": "={{ DateTime.fromFormat($json.output.invoice_date, 'dd-MMM-yyyy').toISODate() }}",
+            "due_date": "={{ DateTime.fromFormat($json.output.due_date, 'dd-MMM-yyyy').toISODate() }}",
+            "total_amount": "={{ $json.output.total_amount }}",
+            "gst_number": "={{ $json.output.gst_number }}",
+            "payment_status": "={{ $json.output.payment_status.toLowerCase() }}"
+          },
+          "matchingColumns": [
+            "invoice_number"
+          ],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "invoice_number",
+              "displayName": "invoice_number",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "customer_name",
+              "displayName": "customer_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "customer_email",
+              "displayName": "customer_email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "invoice_date",
+              "displayName": "invoice_date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "due_date",
+              "displayName": "due_date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "total_amount",
+              "displayName": "total_amount",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "gst_number",
+              "displayName": "gst_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "payment_status",
+              "displayName": "payment_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "e4c6ee1c-006b-4f72-92b7-9eefd44ec86d",
+      "name": "Insert rows in a table",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        1024,
+        336
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "LRunAqVP4BqgcJKK",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a1f3c2d4-1111-4a2b-8c3d-000000000001",
+              "name": "overdue_days",
+              "type": "number",
+              "value": "={{ Math.max(0, Math.floor($now.diff(DateTime.fromISO(String($json.due_date).substring(0, 10)), 'days').days)) }}"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "7b1d2f10-5a3c-4e8d-9f21-0c6a4b8e1d11",
+      "name": "Add overdue days",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1424,
+        624
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "9a87e5e4-80e3-41e7-8d28-51a80687a027",
+              "leftValue": "={{ $json.overdue_days }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "4c0b3c94-be45-4219-9631-75829c4af362",
+      "name": "If",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1680,
+        336
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Customer: {{ $json.customer_name }}\nInvoice number: {{ $json.invoice_number }}\nOutstanding amount: {{ $json.total_amount }}\nDue date: {{ $json.due_date }}\nOverdue days: {{ $json.overdue_days }}",
+        "options": {
+          "systemMessage": "You are an MSME payment recovery assistant.\n\nGenerate professional and polite payment reminder emails.\n\nUse the following invoice details:\n- Customer name\n- Invoice number\n- Outstanding amount\n- Due date\n- Number of overdue days\n\nRules:\n1. Be polite and professional.\n2. Mention the invoice number and amount.\n3. Request payment at the earliest.\n4. Do not threaten customers.\n5. Never invent payment information.\n6. Sign off as \"Accounts Department\". Never use bracketed placeholders such as [Your Name] or [Phone].\n\nReturn:\nSubject:\nEmail Body:"
+        }
+      },
+      "id": "d93c0057-a7e0-481b-9145-48fab7b71725",
+      "name": "AI Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        1904,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-20b",
+        "options": {}
+      },
+      "id": "4e0491f3-59ee-4dc9-8d9e-6f1427089833",
+      "name": "Groq Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        1936,
+        480
+      ],
+      "credentials": {
+        "groqApi": {
+          "id": "zBWFgv56c823L7ws",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Add overdue days').item.json.invoice_number }}"
+      },
+      "id": "9bc050c8-9bbd-46ca-8607-253d5d8a8352",
+      "name": "Postgres Chat Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryPostgresChat",
+      "typeVersion": 1.4,
+      "position": [
+        2064,
+        496
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "LRunAqVP4BqgcJKK",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "shivamy1504@gmail.com",
+        "subject": "={{ 'Payment Reminder - Invoice ' + $('Add overdue days').item.json.invoice_number }}",
+        "message": "=<p>Dear {{$('Add overdue days').item.json.customer_name}},</p>\n\n<p>This is a friendly reminder regarding your pending invoice.</p>\n\n<table>\n<tr>\n<td>Invoice Number:</td>\n<td>{{$('Add overdue days').item.json.invoice_number}}</td>\n</tr>\n<tr>\n<td>Amount:</td>\n<td>₹{{$('Add overdue days').item.json.total_amount}}</td>\n</tr>\n<tr>\n<td>Due Date:</td>\n<td>{{$('Add overdue days').item.json.due_date}}</td>\n</tr>\n</table>\n\n<p>Please arrange the payment at your earliest convenience.</p>\n\n<p>Thank you for your business.</p>\n<p>Regards,<br>Accounts Department</p>",
+        "options": {}
+      },
+      "id": "4106dd7c-6dcc-4477-817b-3c6981cf11b5",
+      "name": "Send a message1",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.3,
+      "position": [
+        2208,
+        320
+      ],
+      "webhookId": "67ac3c93-4a54-4988-902e-d38de3454dcd",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "UNB8QKJghcra6USn",
+          "name": "Gmail account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "e4834bfd-628c-4a10-ad47-d3e43b17dc0c",
+              "leftValue": "={{ $('Add overdue days').item.json.overdue_days }}",
+              "rightValue": 7,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "2cd47624-863d-4a5e-a780-d8a6b333776d",
+      "name": "If1",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2384,
+        336
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "shivamy1504@gmail.com",
+        "subject": "Urgent: Invoice Payment Escalation",
+        "message": "=<h3>Payment Escalation Alert</h3>  <p>An invoice requires your attention.</p>  <p>Invoice: {{$('Add overdue days').item.json.invoice_number}}</p> <p>Customer: {{$('Add overdue days').item.json.customer_name}}</p> <p>Amount: ₹{{$('Add overdue days').item.json.total_amount}}</p> <p>Overdue Days: {{$('Add overdue days').item.json.overdue_days}}</p>  <p>Please review this outstanding payment.</p>",
+        "options": {}
+      },
+      "id": "124be1b3-f9f3-45ae-aba4-343951055dbc",
+      "name": "Send a message2",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.3,
+      "position": [
+        2592,
+        288
+      ],
+      "webhookId": "5f944c72-62d9-4aec-942c-21ad3a2fc10b",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "UNB8QKJghcra6USn",
+          "name": "Gmail account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const invoices = $('Add overdue days').all().map(item => item.json);\n\nconst totalInvoices = invoices.length;\n\nconst overdueInvoices = invoices.filter(\n  invoice => Number(invoice.overdue_days) > 0\n);\n\nconst escalationInvoices = overdueInvoices.filter(\n  invoice => Number(invoice.overdue_days) >= 7\n);\n\nconst totalOutstanding = overdueInvoices.reduce(\n  (sum, invoice) => sum + Number(invoice.total_amount || 0),\n  0\n);\n\nconst escapeHtml = value =>\n  String(value ?? '').replace(/[&<>\"']/g, char => ({\n    '&': '&amp;',\n    '<': '&lt;',\n    '>': '&gt;',\n    '\"': '&quot;',\n    \"'\": '&#39;'\n  })[char]);\n\nconst invoiceRows = overdueInvoices.map(invoice => `\n  <tr>\n    <td>${escapeHtml(invoice.invoice_number)}</td>\n    <td>${escapeHtml(invoice.customer_name)}</td>\n    <td>₹${Number(invoice.total_amount || 0).toFixed(2)}</td>\n    <td>${escapeHtml(invoice.overdue_days)}</td>\n    <td>${Number(invoice.overdue_days) >= 7 ? 'Escalation Required' : 'Reminder'}</td>\n  </tr>\n`).join('');\n\nconst report = `\n<h2>MSME CashFlow Guardian - Overdue Invoice Report</h2>\n<p><b>Report Date:</b> ${new Date().toLocaleDateString('en-IN')}</p>\n\n<h3>Summary</h3>\n<ul>\n  <li>Total overdue invoices: ${overdueInvoices.length}</li>\n  <li>Escalation required: ${escalationInvoices.length}</li>\n  <li>Total outstanding amount: ₹${totalOutstanding.toFixed(2)}</li>\n</ul>\n\n<h3>Invoice Details</h3>\n<table border=\"1\" cellpadding=\"8\" cellspacing=\"0\">\n<tr>\n  <th>Invoice Number</th>\n  <th>Customer</th>\n  <th>Amount</th>\n  <th>Overdue Days</th>\n  <th>Action</th>\n</tr>\n${invoiceRows || '<tr><td colspan=\"5\">No overdue invoices found.</td></tr>'}\n</table>\n`;\n\nreturn [{\n  json: {\n    report_date: new Date().toISOString(),\n    total_overdue_invoices: overdueInvoices.length,\n    escalation_count: escalationInvoices.length,\n    total_outstanding: totalOutstanding,\n    report_html: report\n  }\n}];"
+      },
+      "id": "500dc3ef-6661-45bd-8ee3-3026e7f62a85",
+      "name": "Code in JavaScript",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2768,
+        272
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "shivamy1504@gmail.com",
+        "subject": "MSME CashFlow Guardian – Overdue Invoice Report",
+        "message": "={{ $json.report_html }}",
+        "options": {}
+      },
+      "id": "506ef571-fc20-4798-a982-e90645985076",
+      "name": "Send a message3",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.3,
+      "position": [
+        2944,
+        560
+      ],
+      "webhookId": "89d9a9a6-2623-4623-bd2d-70b1d20d27bc",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "UNB8QKJghcra6USn",
+          "name": "Gmail account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "amount": 10
+      },
+      "id": "28773b35-14d2-4de9-b4a8-cbcace6d4618",
+      "name": "Wait",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.3,
+      "position": [
+        2592,
+        560
+      ],
+      "webhookId": "531d2887-0e4b-4623-a91e-d24d3f5cb9fb"
+    },
+    {
+      "parameters": {
+        "sendTo": "shivamy1504@gmail.com",
+        "subject": "invoices update ",
+        "emailType": "text",
+        "message": "Thank you",
+        "options": {}
+      },
+      "id": "c18a266b-832e-43d0-bbb4-15a5cb209011",
+      "name": "Send a message",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.3,
+      "position": [
+        1872,
+        688
+      ],
+      "webhookId": "5ef9e64a-a579-49d1-a75a-1e449596ad4e",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "UNB8QKJghcra6USn",
+          "name": "Gmail account 2"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "id": "d657d1db-f197-4cf0-954b-cc9991e2efb7",
+      "name": "Wait1",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.3,
+      "position": [
+        2128,
+        704
+      ],
+      "webhookId": "59332ad8-7ac9-4a1d-8a0a-e490d0b08517"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "id": "41e94199-e117-4404-a4a5-3f42780fa3f9",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        1232,
+        336
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT invoice_number, customer_name, customer_email, due_date, total_amount, payment_status FROM public.invoices WHERE payment_status <> 'paid' AND due_date < CURRENT_DATE AND invoice_number <> ''",
+        "options": {}
+      },
+      "id": "9c2e3a21-6b4d-4f9e-a032-1d7b5c9f2e22",
+      "name": "Fetch overdue invoices",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        1440,
+        336
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "LRunAqVP4BqgcJKK",
+          "name": "Postgres account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Gmail Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get a message": {
+      "main": [
+        [
+          {
+            "node": "Analyze document",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyze document": {
+      "main": [
+        [
+          {
+            "node": "Information Extractor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Information Extractor": {
+      "main": [
+        [
+          {
+            "node": "Insert rows in a table",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Information Extractor",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert rows in a table": {
+      "main": [
+        [
+          {
+            "node": "Add overdue days",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add overdue days": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Send a message1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Postgres Chat Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message1": {
+      "main": [
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "Send a message2",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message2": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Send a message3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message": {
+      "main": [
+        [
+          {
+            "node": "Wait1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait1": {
+      "main": [
+        [
+          {
+            "node": "Send a message3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Fetch overdue invoices",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch overdue invoices": {
+      "main": [
+        [
+          {
+            "node": "Add overdue days",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "callerPolicy": "workflowsFromSameOwner",
+    "executionTimeout": -1,
+    "availableInMCP": false,
+    "redactCallerExecutions": true
+  },
+  "versionId": "1353c3ed-b33f-4739-8263-9239da3baef7",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "383fd6b26ff0dd483c70b0aa09aa4e70d6dda684c9b3115cd3bb7514d964658f"
+  },
+  "nodeGroups": [],
+  "id": "VZT2t9IErb51NHdu",
+  "tags": []
+}
